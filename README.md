@@ -2,7 +2,7 @@
 
 Proyecto final · Automatización con n8n, IA y RAG · Alan Leiva · Diciembre 2026
 
-TecniBot responde por **Telegram** las consultas técnicas sobre los equipos e insumos dentales que distribuye **Biotech**, usando solo sus manuales y fichas técnicas. Un agente decide en cada consulta si **responde**, **deriva a un ejecutivo** o activa un **protocolo de seguridad**. Los manuales se cargan solos desde **Google Drive**, y todo queda registrado en **Google Sheets** con avisos por **Gmail**.
+Resumen: El agente **TecniBot** responde por **Telegram** las consultas técnicas sobre los equipos e insumos dentales que distribuye **Biotech**, usando solo sus manuales y fichas técnicas. Un agente decide en cada consulta si **responde**, **deriva a un ejecutivo** o activa un **protocolo de seguridad**. Los manuales se cargan solos desde **Google Drive**, y todo queda registrado en **Google Sheets** con avisos por **Gmail**.
 
 ## Antecedentes: cómo evolucionó el proyecto en el curso
 
