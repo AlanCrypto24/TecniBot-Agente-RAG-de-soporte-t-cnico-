@@ -19,8 +19,8 @@ Este proyecto consolida las cuatro entregas anteriores:
 
 | Archivo | Qué es |
 | --- | --- |
-| `TecniBot___Agente_RAG_Biotech__Proyecto_Final_.json` | Workflow principal: ingesta desde Drive + consultas por Telegram |
-| `TecniBot___Manejo_de_errores.json` | Workflow de errores (Error Trigger → Gmail) |
+| `TecniBot – Agente RAG Biotech (Proyecto Final).json` | Workflow principal: ingesta desde Drive + consultas por Telegram |
+| `TecniBot – Manejo de errores.json` | Workflow de errores (Error Trigger → Gmail) |
 | `README.md` | Este documento |
 | `/capturas` | Canvas del workflow y ejecuciones de prueba |
 
@@ -182,7 +182,7 @@ El punto clave es que **no se necesita GPU**: lo que hacía lento al prototipo e
 | 3 | **Agente con una acción inválida** | El `Switch: acción` tiene salida de respaldo (*fallback*): mensaje de respaldo y registro en *Errores*. **Ocurrió en las pruebas:** ante un "Hola", el agente devolvió una salida vacía (`{}`) y el caso quedó registrado como *"Acción inválida: {}"* (`10-sheets-errores.png`). |
 | 4 | **Entrada inválida** | `¿Es texto?` (fotos, audios, stickers) y `¿Es PDF?` (archivos no soportados en Drive). |
 | 5 | **Agente interpretando mal** | Límites explícitos en el system prompt: no inventar datos, no informar valores con etiqueta ambigua, nunca prometer garantías, prioridad a la seguridad. **Probado:** en la prueba 3 informó ambos valores (100 y 150) en vez de elegir uno, y cuando le faltó el dato derivó sin inventar un número (`09-motivo-sin-inventar2.png`). |
-| 6 | **Falla no prevista en cualquier nodo** | `TecniBot___Manejo_de_errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. **Limitación detectada:** la alerta usa la misma credencial de Google que puede fallar (ver error 9), así que cuando venció el token tampoco llegaron las alertas. En producción, la alerta debería ir por un canal independiente (por ejemplo, Telegram al ejecutivo). |
+| 6 | **Falla no prevista en cualquier nodo** | `TecniBot – Manejo de errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. **Limitación detectada:** la alerta usa la misma credencial de Google que puede fallar (ver error 9), así que cuando venció el token tampoco llegaron las alertas. En producción, la alerta debería ir por un canal independiente (por ejemplo, Telegram al ejecutivo). |
 | 7 | **Documento procesado dos veces** (archivo resubido, o cargas manuales y automáticas simultáneas) | Antes de insertar, `Neon: borrar versión anterior` elimina los fragmentos con el mismo `file_id` o nombre de archivo. **Caso real detectado en las pruebas:** el manual llegó a 201 fragmentos por cargas simultáneas, y los duplicados ocupaban todos los resultados de la búsqueda, por lo que el agente no encontraba otros datos. Tras corregir la consulta, procesar la ficha técnica dos veces mantiene 11 fragmentos (ver pestaña *Documentos*: cargas de 21:01 y 21:23), y el manual se mantiene en 67. Limitación: un archivo resubido con otro nombre (por ejemplo, con "(1)") se trata como documento distinto. Evidencia: `09-motivo-sin-inventar2.png` (fragmentos repetidos en el INPUT del agente), `07-antiduplicado.png` y `02b-sheets-documentos.png`. |
 | 8 | **Timeout de red al enviar a Telegram o Gmail** (**caso real**: `ETIMEDOUT` en *Telegram: aviso de derivación*, que cortó la ruta antes del ticket y del Gmail) | Los nodos de salida (*Telegram: respuesta*, *aviso de derivación*, *mensaje de respaldo* y *Gmail*) tienen **Retry On Fail** (configuración por defecto de n8n: 3 intentos, con 1 s de espera entre cada uno). Tras el cambio, la prueba 8 completó toda la ruta (`08-error-sin-ollama.png`). |
 | 9 | **Credenciales de Google vencidas** (**caso real**: *"The credential 'Gmail account' needs to be reconnected"*) | Causa: la app OAuth de Google Cloud está en **modo de prueba**, donde los tokens vencen a los 7 días. Solución aplicada: reconectar Gmail, Drive y Sheets (registrando la URI de retorno del túnel en Google Cloud). En producción: publicar la app OAuth o usar una cuenta de servicio de Google Workspace, y alertar por un canal que no dependa de Google. |
@@ -289,7 +289,7 @@ Ver `09-motivo-sin-inventar.png` y `09-motivo-sin-inventar2.png` (antes: el agen
 
 ## 7. Cómo ponerlo en marcha
 
-1. Importar `TecniBot___Agente_RAG_Biotech__Proyecto_Final_.json` y `TecniBot___Manejo_de_errores.json` en n8n (menú ⋯ → *Import from File*).
+1. Importar `TecniBot – Agente RAG Biotech (Proyecto Final).json` y `TecniBot – Manejo de errores.json` en n8n (menú ⋯ → *Import from File*).
 2. Asignar credenciales: Anthropic, Ollama (`http://127.0.0.1:11434`), Postgres (Neon), Telegram, Google Drive, Google Sheets y Gmail.
    En Ollama: `ollama pull bge-m3`.
 3. En Neon: `create extension if not exists vector;`
