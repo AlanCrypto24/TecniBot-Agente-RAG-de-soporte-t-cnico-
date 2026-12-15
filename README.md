@@ -24,6 +24,24 @@ Este proyecto consolida las cuatro entregas anteriores:
 | `README.md` | Este documento |
 | `/capturas` | Canvas del workflow y ejecuciones de prueba |
 
+Carpeta de entrega en Google Drive (mismo contenido): https://drive.google.com/drive/folders/1zV0619KgIH-6MTFJE6-a5iAyr4zwsg2Z
+
+## Cumplimiento de la consigna
+
+| Requisito | Dónde se cumple |
+| --- | --- |
+| Caso de negocio con ROI y límites del ROI | Sección 1 |
+| Al menos dos entradas distintas | **Google Drive Trigger** (servicio de Google, OAuth2: carga de manuales) y **Telegram Trigger** (webhook de evento externo: consultas de clientes). Sección 2 |
+| Lógica de control con criterio | `¿Es PDF?`, `¿Es texto?`, `¿Hay contexto?` (If), `Aggregate` y `Switch: acción`, explicados en la sección 2 y en las sticky notes del canvas |
+| RAG / Vector Store con embeddings | Neon (PostgreSQL + pgvector) con `bge-m3` en Ollama. Secciones 2 y 3 |
+| AI Agent que toma decisiones (no un nodo de IA simple) | Decide `responder`, `derivar` o `seguridad` con Structured Output Parser; justificación en la sección 2 |
+| System prompt completo (rol, alcance, tono, límites, ambigüedad) | Sección 5, en bloque de código |
+| Decisión de modelo local vs. nube (costo, privacidad, independencia) | Sección 3 |
+| Canal de salida real | Respuesta por Telegram, filas en Google Sheets (Consultas, Tickets, Documentos, Errores) y Gmail al ejecutivo |
+| Manejo de errores (al menos dos puntos) | Sección 4: 9 puntos de falla, con Error Trigger, If, Switch y reintentos; varios probados en casos reales |
+| JSON del workflow exportado | `TecniBot – Agente RAG Biotech (Proyecto Final).json` y `TecniBot – Manejo de errores.json` |
+| Capturas del canvas y de ejecuciones exitosas | Carpeta `/capturas` (índice al final) |
+
 ---
 
 ## 1. Caso de negocio
