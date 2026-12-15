@@ -1,0 +1,69 @@
+{
+  "name": "TecniBot – Manejo de errores",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1f2467e0-55dc-41dc-8600-085b9ca77e41",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "alan.leiva.quintanilla@gmail.com",
+        "subject": "=⚠️ TecniBot: falló el workflow {{ $json.workflow.name }}",
+        "emailType": "text",
+        "message": "=El workflow de TecniBot falló y no pudo completar una ejecución.\n\nWorkflow: {{ $json.workflow.name }}\nNodo que falló: {{ $json.execution.lastNodeExecuted }}\nError: {{ $json.execution.error.message }}\nFecha: {{ $now.setZone('America/Santiago').toFormat('yyyy-MM-dd HH:mm') }}\nVer ejecución: {{ $json.execution.url }}\n\nCausas frecuentes: Neon sin conexión, saldo de la API de Claude agotado, Ollama apagado, credencial de Google vencida o túnel de n8n caído.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6eca473e-78fd-4321-a0fe-9f5d6d512219",
+      "name": "Gmail: alerta de falla",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        0
+      ],
+      "webhookId": "22c40fcf-54c3-447b-8092-895a13d24465",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "irmGsxD3oiizNUFm",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail: alerta de falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f066d0e2-1c6a-491e-b6d3-58584fe0d4d4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c3441500192c57095a0e610eed84dbb59ee4343b2c4e6ce98b7e601eb9be6cba"
+  },
+  "nodeGroups": [],
+  "id": "zxhPPPqNlwTapuIC",
+  "tags": []
+}
