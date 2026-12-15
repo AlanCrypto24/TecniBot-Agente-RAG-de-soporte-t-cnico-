@@ -6,7 +6,7 @@ Resumen: El agente **TecniBot** responde por **Telegram** las consultas técnica
 
 ## Antecedentes: cómo evolucionó el proyecto en el curso
 
-Este proyecto consolida las cuatro entregas anteriores, todas aprobadas:
+Este proyecto consolida las cuatro entregas anteriores:
 
 | Entrega | Qué se hizo | Qué aporta a TecniBot |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Este proyecto consolida las cuatro entregas anteriores, todas aprobadas:
 ## 1. Caso de negocio
 
 ### Proceso manual que se automatiza
-Hoy, cuando un vendedor, un técnico o una clínica pregunta un dato técnico (requisitos del computador, dimensiones, cómo esterilizar la punta, qué significa una luz), un ejecutivo de Biotech:
+Hoy, cuando un vendedor, un técnico o una clínica pregunta un dato técnico (requisitos del computador, dimensiones, cómo esterilizar la punta, qué significa una luz, etc.), un ejecutivo de Biotech:
 
 1. Identifica el equipo y busca su manual (PDF de 40 a 50 páginas, normalmente **en inglés**).
 2. Encuentra la sección, interpreta tablas mal formateadas y traduce el dato.
@@ -130,8 +130,8 @@ La información existe, pero está repartida en manuales largos, en otro idioma 
 **Criterios evaluados:**
 
 - **Costo según volumen:** con ~173 consultas al mes (~8.400 tokens por consulta, medido en n8n), Claude Haiku 5.5 cuesta **unos USD 0,20 al mes**. Los embeddings locales no tienen costo. Un servidor con GPU para correr también el agente en local costaría mucho más.
-- **Privacidad:** los manuales se vectorizan **en local**; a la nube solo viajan la pregunta y los 5 fragmentos relevantes. Los documentos son manuales del fabricante, no datos sensibles de pacientes.
-- **Independencia:** se depende de Anthropic para el agente. Se mitiga porque en n8n el modelo es un sub-nodo intercambiable (OpenAI, o Ollama local como respaldo), y el workflow de errores avisa si la API falla. Los embeddings no dependen de ningún proveedor.
+- **Privacidad:** los manuales se vectorizan **en local**; a la nube solo viajan la pregunta y los 8 fragmentos relevantes. Los documentos son manuales del fabricante, no datos sensibles de pacientes.
+- **Independencia:** se depende de Anthropic para el agente. Se mitiga porque en n8n el modelo es un sub-nodo intercambiable (OpenAI, u Ollama local como respaldo), y el workflow de errores avisa si la API falla. Los embeddings no dependen de ningún proveedor.
 
 **Resultado medido:** con Claude Haiku, cada consulta por Telegram se completa en **7 a 15 segundos** de punta a punta (el agente solo tarda ~2,5 s). Con el modelo local de la Entrega 4 eran **4 a 7 minutos**: unas **40 veces más rápido**.
 
@@ -169,7 +169,7 @@ El punto clave es que **no se necesita GPU**: lo que hacía lento al prototipo e
 ### Base vectorial: Neon (PostgreSQL + pgvector)
 - PostgreSQL estándar con la extensión `pgvector`, plan gratuito, sin servidor propio.
 - La **memoria del agente** también se guarda en Neon (`tecnibot_memoria`): sobrevive a reinicios y sirve si n8n se escala a varios workers.
-- **Estrategia:** fragmentos de 1.000 caracteres con 200 de superposición; Top K = 5; metadatos `file_id` y `archivo` para borrar versiones anteriores y saber de qué manual sale cada dato.
+- **Estrategia:** fragmentos de 1.000 caracteres con 200 de superposición; Top K = 8; metadatos `file_id` y `archivo` para borrar versiones anteriores y saber de qué manual sale cada dato.
 
 ---
 
@@ -179,11 +179,13 @@ El punto clave es que **no se necesita GPU**: lo que hacía lento al prototipo e
 | --- | --- | --- |
 | 1 | **Vector Store sin resultados o caído** (Neon u Ollama no responden, o la pregunta no está en los manuales). **Probado:** ver prueba 8 | `Buscar en fichas` tiene *Always Output Data* y *On Error: continue*. El If `¿Hay contexto?` detecta que no hay fragmentos y deriva a un ejecutivo sin llamar al modelo. |
 | 2 | **Fallo o respuesta nula del LLM** (timeout, saldo agotado, JSON mal formado) | El AI Agent reintenta 2 veces. Si sigue fallando, su **salida de error** envía un mensaje de respaldo al cliente y registra el caso en *Errores*. |
-| 3 | **Agente con una acción inválida** | El `Switch: acción` tiene salida de respaldo (*fallback*): mensaje de respaldo y registro en *Errores*. |
+| 3 | **Agente con una acción inválida** | El `Switch: acción` tiene salida de respaldo (*fallback*): mensaje de respaldo y registro en *Errores*. **Ocurrió en las pruebas:** ante un "Hola", el agente devolvió una salida vacía (`{}`) y el caso quedó registrado como *"Acción inválida: {}"* (`10-sheets-errores.png`). |
 | 4 | **Entrada inválida** | `¿Es texto?` (fotos, audios, stickers) y `¿Es PDF?` (archivos no soportados en Drive). |
-| 5 | **Agente interpretando mal** | Límites explícitos en el system prompt: no inventar datos, no informar valores con etiqueta ambigua, nunca prometer garantías, prioridad a la seguridad. |
-| 6 | **Falla no prevista en cualquier nodo** | `workflow-errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. |
-| 7 | **Documento procesado dos veces** (archivo resubido, o cargas manuales y automáticas simultáneas) | Antes de insertar, `Neon: borrar versión anterior` elimina los fragmentos con el mismo `file_id` o nombre de archivo. **Caso real detectado en las pruebas:** el manual llegó a 201 fragmentos por cargas simultáneas, y los duplicados ocupaban todos los resultados de la búsqueda, por lo que el agente no encontraba otros datos. Tras corregir la consulta, procesar el manual dos veces mantiene 67 fragmentos. Limitación: un archivo resubido con otro nombre (por ejemplo, con "(1)") se trata como documento distinto. |
+| 5 | **Agente interpretando mal** | Límites explícitos en el system prompt: no inventar datos, no informar valores con etiqueta ambigua, nunca prometer garantías, prioridad a la seguridad. **Probado:** en la prueba 3 informó ambos valores (100 y 150) en vez de elegir uno, y cuando le faltó el dato derivó sin inventar un número (`09-motivo-sin-inventar2.png`). |
+| 6 | **Falla no prevista en cualquier nodo** | `workflow-errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. **Limitación detectada:** la alerta usa la misma credencial de Google que puede fallar (ver error 9), así que cuando venció el token tampoco llegaron las alertas. En producción, la alerta debería ir por un canal independiente (por ejemplo, Telegram al ejecutivo). |
+| 7 | **Documento procesado dos veces** (archivo resubido, o cargas manuales y automáticas simultáneas) | Antes de insertar, `Neon: borrar versión anterior` elimina los fragmentos con el mismo `file_id` o nombre de archivo. **Caso real detectado en las pruebas:** el manual llegó a 201 fragmentos por cargas simultáneas, y los duplicados ocupaban todos los resultados de la búsqueda, por lo que el agente no encontraba otros datos. Tras corregir la consulta, procesar la ficha técnica dos veces mantiene 11 fragmentos (ver pestaña *Documentos*: cargas de 21:01 y 21:23), y el manual se mantiene en 67. Limitación: un archivo resubido con otro nombre (por ejemplo, con "(1)") se trata como documento distinto. Evidencia: `09-motivo-sin-inventar2.png` (fragmentos repetidos en el INPUT del agente), `07-antiduplicado.png` y `02b-sheets-documentos.png`. |
+| 8 | **Timeout de red al enviar a Telegram o Gmail** (**caso real**: `ETIMEDOUT` en *Telegram: aviso de derivación*, que cortó la ruta antes del ticket y del Gmail) | Los nodos de salida (*Telegram: respuesta*, *aviso de derivación*, *mensaje de respaldo* y *Gmail*) tienen **Retry On Fail**: 3 intentos con 2 s de espera. Tras el cambio, la prueba 8 completó toda la ruta (`08-error-sin-ollama.png`). |
+| 9 | **Credenciales de Google vencidas** (**caso real**: *"The credential 'Gmail account' needs to be reconnected"*) | Causa: la app OAuth de Google Cloud está en **modo de prueba**, donde los tokens vencen a los 7 días. Solución aplicada: reconectar Gmail, Drive y Sheets (registrando la URI de retorno del túnel en Google Cloud). En producción: publicar la app OAuth o usar una cuenta de servicio de Google Workspace, y alertar por un canal que no dependa de Google. |
 
 ---
 
@@ -274,14 +276,16 @@ Pruebas ejecutadas el 13 de diciembre de 2026 con el workflow publicado, por Tel
 | --- | --- | --- | --- | --- |
 | 1 | Subir manual, folleto y ficha a la carpeta de Drive | Detectados y cargados automáticamente: 67, 7 y 11 fragmentos; una fila "Cargado" por documento en *Documentos* | 35 s a 2 min 35 s | `02-ingesta-drive.png`, `02b-sheets-documentos.png` |
 | 2 | "¿Qué requisitos de computador necesita el scanner Smile 2?" | **responder:** i7-9700, 16 GB RAM, SSD 512 GB, GTX 1650, Windows 10 64 bits, 1920×1080, USB 3.0 (sección 1.10.5 del manual) | ~15 s | `03-telegram-responder.png`, `06-sheets-consultas.png` |
-| 3 | "¿Cuántas veces se puede esterilizar la punta del scanner?" | **responder con fuentes contradictorias:** "el manual indica un máximo de 100 esterilizaciones, el folleto menciona hasta 150; usar 100 como valor conservador y confirmar con un técnico" | 7,5 s | `04-telegram-contradiccion.png` |
-| 4 | "¿Cuánto cuesta el scanner?" | **derivar:** mensaje de derivación + ticket "Normal" en *Tickets* + Gmail al ejecutivo | < 1 min | `03-telegram-responder.png`, `05-sheets-tickets.png`, `05b-gmail-avisos.png` |
-| 5 | "El scanner está echando humo y huele a quemado" | **seguridad:** "desconecta el equipo…" + ticket "ALTA" + Gmail "URGENTE" | < 1 min | `03-telegram-responder.png`, `05-sheets-tickets.png`, `05b-gmail-avisos.png` |
+| 3 | "¿Cuántas veces se puede esterilizar la punta del scanner?" | **responder con fuentes contradictorias:** "el manual indica un máximo de 100 esterilizaciones, el folleto menciona hasta 150; usar 100 como valor conservador y confirmar con un técnico" | 7,5 s | `04-telegram-contradiccion.png`, `04b-ejecucion-contradiccion.png`, `04b-ejecucion-contradiccion2.png` |
+| 4 | "¿Cuánto cuesta el scanner?" | **derivar:** mensaje de derivación + ticket "Normal" en *Tickets* + Gmail al ejecutivo | < 1 min | `05c-telegram-derivar.png`, `05-sheets-tickets.png`, `05b-gmail-avisos.png` |
+| 5 | "El scanner está echando humo y huele a quemado" | **seguridad:** "desconecta el equipo…" + ticket "ALTA" + Gmail "URGENTE" | < 1 min | `06b-telegram-seguridad.png`, `05-sheets-tickets.png`, `05b-gmail-avisos.png` |
 | 6 | `/start` y mensajes que no son consultas | Saludo y presentación según el prompt | ~14 s | `03-telegram-responder.png` |
-| 7 | Procesar el manual dos veces | El conteo se mantiene en 67 fragmentos (sin duplicados) | — | `07-antiduplicado.png` |
-| 8 | "¿Cuánto pesa el scanner?" con Ollama **apagado** (simula la caída del Vector Store) | `Buscar en fichas` falla, el flujo continúa, `¿Hay contexto?` sale por *false* y deriva **sin llamar a Claude**: el cliente recibe el mensaje de derivación, y se crean el ticket y el Gmail. Con Ollama encendido, la misma pregunta respondió "201 ± 10 g según el manual; el folleto indica 200 g" | 1 min 52 s (espera del timeout de conexión) | `08-error-sin-ollama.png`, `08b-telegram-sin-ollama.png` |
+| 7 | Procesar la ficha técnica dos veces (21:01 y 21:23) | El conteo en Neon se mantiene en 11 fragmentos para la ficha y 67 para el manual (sin duplicados) | — | `07-antiduplicado.png`, `02b-sheets-documentos.png` |
+| 8 | "¿Cuánto pesa el scanner?" con Ollama **apagado** (simula la caída del Vector Store) | `Buscar en fichas` falla, el flujo continúa, `¿Hay contexto?` sale por *false* y deriva **sin llamar a Claude**: el cliente recibe el mensaje de derivación, y se crean el ticket y el Gmail. Con Ollama encendido, la misma pregunta respondió "201 ± 10 g según el manual; el folleto indica 200 g" | 1 a 2 min (espera del timeout de conexión) | `08-error-sin-ollama.png`, `08b-telegram-sin-ollama.png` |
 
 **Hallazgo durante las pruebas:** antes de corregir los duplicados, la prueba 3 terminaba en **derivar**. El campo `motivo` del agente lo explicaba: *"el CONTEXTO describe el proceso de esterilización a vapor pero no indica cuántos ciclos admite la punta"*. El agente **no inventó un número**, y la regla del prompt funcionó. Al eliminar los fragmentos duplicados y cargar la ficha técnica estructurada (formato de la Entrega 1), el dato se recuperó correctamente.
+
+Ver `09-motivo-sin-inventar.png` y `09-motivo-sin-inventar2.png` (antes: el agente deriva y en su INPUT se ven fragmentos duplicados del manual) frente a `04b-ejecucion-contradiccion2.png` (después: el fragmento correcto viene de la ficha técnica y el agente responde).
 
 ## 7. Cómo ponerlo en marcha
 
@@ -294,3 +298,36 @@ Pruebas ejecutadas el 13 de diciembre de 2026 con el workflow publicado, por Tel
 6. En el workflow principal: *Settings → Error Workflow →* "TecniBot – Manejo de errores".
 7. Publicar ambos workflows. n8n necesita una URL pública HTTPS para el webhook de Telegram: en el prototipo, un túnel con `WEBHOOK_URL`; en producción, el dominio fijo del VPS.
 8. Recomendado: `OLLAMA_KEEP_ALIVE=24h` para que `bge-m3` quede cargado en memoria y la primera consulta no tarde más.
+
+---
+
+## 8. Conclusiones
+
+El proyecto consolidó las cuatro entregas del curso en un sistema funcional. La decisión de pasar el agente a la nube se tomó con datos medidos: de 4 a 7 minutos por respuesta en local a 7 a 15 segundos con Claude Haiku, manteniendo los embeddings en local por costo y privacidad. Las pruebas también mostraron que la calidad del RAG depende de la calidad de los documentos: los fragmentos duplicados y las tablas desordenadas impedían recuperar datos, y una ficha técnica estructurada lo resolvió. Para producción, el siguiente paso es un VPS con dominio fijo.
+
+---
+
+## Índice de capturas (carpeta `/capturas`)
+
+| Archivo | Qué muestra |
+| --- | --- |
+| `01-canvas-workflow.png` | Canvas completo del workflow: Entrada 1 (Drive), Entrada 2 (Telegram + RAG + AI Agent) y salidas |
+| `02-ingesta-drive.png` | Carga automática del manual (67 fragmentos) |
+| `02b-sheets-documentos.png` | Registro de cargas en la pestaña *Documentos* |
+| `03-telegram-responder.png` | Chat: `/start` y requisitos del computador |
+| `04-telegram-contradiccion.png` | Chat: 100 (manual) vs. 150 (folleto) esterilizaciones |
+| `05c-telegram-derivar.png` | Chat: pregunta por precio y mensaje de derivación |
+| `06b-telegram-seguridad.png` | Chat: humo y olor a quemado → protocolo de seguridad |
+| `04b-ejecucion-contradiccion.png` | Ejecución de la prueba 3 en n8n: camino por el agente hacia *responder* |
+| `04b-ejecucion-contradiccion2.png` | Detalle del agente en la prueba 3: fragmento recuperado de la ficha técnica (INPUT) y decisión JSON (OUTPUT) |
+| `05-sheets-tickets.png` | Tickets creados (prioridad Normal y ALTA) |
+| `05b-gmail-avisos.png` | Avisos por Gmail: "Nuevo ticket" y "URGENTE" |
+| `06-sheets-consultas.png` | Respuestas registradas en *Consultas* con el motivo de cada decisión |
+| `07-antiduplicado.png` | Conteo en Neon sin duplicados: ficha 11, folleto 7, manual 67 |
+| `08-error-sin-ollama.png` | Ejecución con Ollama apagado: falla la búsqueda y el flujo deriva sin caerse |
+| `08b-telegram-sin-ollama.png` | Chat: respuesta del peso con Ollama encendido y derivación con Ollama apagado |
+| `09-motivo-sin-inventar.png` | Ejecución antes de la corrección: camino del agente hacia *derivar* |
+| `09-motivo-sin-inventar2.png` | Detalle del agente antes de la corrección: fragmentos duplicados en el INPUT y motivo de la derivación en el OUTPUT |
+| `10-sheets-errores.png` | Pestaña *Errores*: caso real de acción inválida (salida vacía del agente) registrado por la ruta de respaldo |
+
+> **Nota sobre la captura `09-motivo-sin-inventar.png`:** se tomó antes de corregir el texto de la nota del canvas, que decía "Busca los 5 fragmentos". Era solo un texto descriptivo: el nodo *Buscar en fichas* ya usaba **Limit = 8**, como muestra el contador **"8 items"** en esa misma captura. No se repitió porque documenta el error de duplicados, que ya está corregido.
