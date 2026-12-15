@@ -19,8 +19,8 @@ Este proyecto consolida las cuatro entregas anteriores:
 
 | Archivo | Qué es |
 | --- | --- |
-| `workflow-agente-rag.json` | Workflow principal: ingesta desde Drive + consultas por Telegram |
-| `workflow-errores.json` | Workflow de errores (Error Trigger → Gmail) |
+| `TecniBot___Agente_RAG_Biotech__Proyecto_Final_.json` | Workflow principal: ingesta desde Drive + consultas por Telegram |
+| `TecniBot___Manejo_de_errores.json` | Workflow de errores (Error Trigger → Gmail) |
 | `README.md` | Este documento |
 | `/capturas` | Canvas del workflow y ejecuciones de prueba |
 
@@ -178,13 +178,13 @@ El punto clave es que **no se necesita GPU**: lo que hacía lento al prototipo e
 | # | Punto de falla | Cómo lo maneja el workflow |
 | --- | --- | --- |
 | 1 | **Vector Store sin resultados o caído** (Neon u Ollama no responden, o la pregunta no está en los manuales). **Probado:** ver prueba 8 | `Buscar en fichas` tiene *Always Output Data* y *On Error: continue*. El If `¿Hay contexto?` detecta que no hay fragmentos y deriva a un ejecutivo sin llamar al modelo. |
-| 2 | **Fallo o respuesta nula del LLM** (timeout, saldo agotado, JSON mal formado) | El AI Agent reintenta 2 veces. Si sigue fallando, su **salida de error** envía un mensaje de respaldo al cliente y registra el caso en *Errores*. |
+| 2 | **Fallo o respuesta nula del LLM** (timeout, saldo agotado, JSON mal formado) | El AI Agent tiene *Retry On Fail* (hasta 2 intentos). Si sigue fallando, su **salida de error** envía un mensaje de respaldo al cliente y registra el caso en *Errores*. |
 | 3 | **Agente con una acción inválida** | El `Switch: acción` tiene salida de respaldo (*fallback*): mensaje de respaldo y registro en *Errores*. **Ocurrió en las pruebas:** ante un "Hola", el agente devolvió una salida vacía (`{}`) y el caso quedó registrado como *"Acción inválida: {}"* (`10-sheets-errores.png`). |
 | 4 | **Entrada inválida** | `¿Es texto?` (fotos, audios, stickers) y `¿Es PDF?` (archivos no soportados en Drive). |
 | 5 | **Agente interpretando mal** | Límites explícitos en el system prompt: no inventar datos, no informar valores con etiqueta ambigua, nunca prometer garantías, prioridad a la seguridad. **Probado:** en la prueba 3 informó ambos valores (100 y 150) en vez de elegir uno, y cuando le faltó el dato derivó sin inventar un número (`09-motivo-sin-inventar2.png`). |
-| 6 | **Falla no prevista en cualquier nodo** | `workflow-errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. **Limitación detectada:** la alerta usa la misma credencial de Google que puede fallar (ver error 9), así que cuando venció el token tampoco llegaron las alertas. En producción, la alerta debería ir por un canal independiente (por ejemplo, Telegram al ejecutivo). |
+| 6 | **Falla no prevista en cualquier nodo** | `TecniBot___Manejo_de_errores.json` (Error Trigger) envía un Gmail con el workflow, el nodo que falló, el error y el enlace a la ejecución. **Limitación detectada:** la alerta usa la misma credencial de Google que puede fallar (ver error 9), así que cuando venció el token tampoco llegaron las alertas. En producción, la alerta debería ir por un canal independiente (por ejemplo, Telegram al ejecutivo). |
 | 7 | **Documento procesado dos veces** (archivo resubido, o cargas manuales y automáticas simultáneas) | Antes de insertar, `Neon: borrar versión anterior` elimina los fragmentos con el mismo `file_id` o nombre de archivo. **Caso real detectado en las pruebas:** el manual llegó a 201 fragmentos por cargas simultáneas, y los duplicados ocupaban todos los resultados de la búsqueda, por lo que el agente no encontraba otros datos. Tras corregir la consulta, procesar la ficha técnica dos veces mantiene 11 fragmentos (ver pestaña *Documentos*: cargas de 21:01 y 21:23), y el manual se mantiene en 67. Limitación: un archivo resubido con otro nombre (por ejemplo, con "(1)") se trata como documento distinto. Evidencia: `09-motivo-sin-inventar2.png` (fragmentos repetidos en el INPUT del agente), `07-antiduplicado.png` y `02b-sheets-documentos.png`. |
-| 8 | **Timeout de red al enviar a Telegram o Gmail** (**caso real**: `ETIMEDOUT` en *Telegram: aviso de derivación*, que cortó la ruta antes del ticket y del Gmail) | Los nodos de salida (*Telegram: respuesta*, *aviso de derivación*, *mensaje de respaldo* y *Gmail*) tienen **Retry On Fail**: 3 intentos con 2 s de espera. Tras el cambio, la prueba 8 completó toda la ruta (`08-error-sin-ollama.png`). |
+| 8 | **Timeout de red al enviar a Telegram o Gmail** (**caso real**: `ETIMEDOUT` en *Telegram: aviso de derivación*, que cortó la ruta antes del ticket y del Gmail) | Los nodos de salida (*Telegram: respuesta*, *aviso de derivación*, *mensaje de respaldo* y *Gmail*) tienen **Retry On Fail** (configuración por defecto de n8n: 3 intentos, con 1 s de espera entre cada uno). Tras el cambio, la prueba 8 completó toda la ruta (`08-error-sin-ollama.png`). |
 | 9 | **Credenciales de Google vencidas** (**caso real**: *"The credential 'Gmail account' needs to be reconnected"*) | Causa: la app OAuth de Google Cloud está en **modo de prueba**, donde los tokens vencen a los 7 días. Solución aplicada: reconectar Gmail, Drive y Sheets (registrando la URI de retorno del túnel en Google Cloud). En producción: publicar la app OAuth o usar una cuenta de servicio de Google Workspace, y alertar por un canal que no dependa de Google. |
 
 ---
@@ -270,7 +270,7 @@ PREGUNTA DEL USUARIO:
 
 ## 6. Pruebas realizadas
 
-Pruebas ejecutadas el 13 de diciembre de 2026 con el workflow publicado, por Telegram y Google Drive. Tiempos tomados de la pestaña *Executions* de n8n.
+Pruebas ejecutadas el 13 y 14 de diciembre de 2026 (las pruebas 3 y 8 se repitieron el 14 con el flujo final) con el workflow publicado, por Telegram y Google Drive. Tiempos tomados de la pestaña *Executions* de n8n.
 
 | # | Entrada | Resultado obtenido | Tiempo | Captura (carpeta `/capturas`) |
 | --- | --- | --- | --- | --- |
@@ -289,7 +289,7 @@ Ver `09-motivo-sin-inventar.png` y `09-motivo-sin-inventar2.png` (antes: el agen
 
 ## 7. Cómo ponerlo en marcha
 
-1. Importar `workflow-agente-rag.json` y `workflow-errores.json` en n8n (menú ⋯ → *Import from File*).
+1. Importar `TecniBot___Agente_RAG_Biotech__Proyecto_Final_.json` y `TecniBot___Manejo_de_errores.json` en n8n (menú ⋯ → *Import from File*).
 2. Asignar credenciales: Anthropic, Ollama (`http://127.0.0.1:11434`), Postgres (Neon), Telegram, Google Drive, Google Sheets y Gmail.
    En Ollama: `ollama pull bge-m3`.
 3. En Neon: `create extension if not exists vector;`
@@ -316,18 +316,16 @@ El proyecto consolidó las cuatro entregas del curso en un sistema funcional. La
 | `02b-sheets-documentos.png` | Registro de cargas en la pestaña *Documentos* |
 | `03-telegram-responder.png` | Chat: `/start` y requisitos del computador |
 | `04-telegram-contradiccion.png` | Chat: 100 (manual) vs. 150 (folleto) esterilizaciones |
-| `05c-telegram-derivar.png` | Chat: pregunta por precio y mensaje de derivación |
-| `06b-telegram-seguridad.png` | Chat: humo y olor a quemado → protocolo de seguridad |
 | `04b-ejecucion-contradiccion.png` | Ejecución de la prueba 3 en n8n: camino por el agente hacia *responder* |
 | `04b-ejecucion-contradiccion2.png` | Detalle del agente en la prueba 3: fragmento recuperado de la ficha técnica (INPUT) y decisión JSON (OUTPUT) |
 | `05-sheets-tickets.png` | Tickets creados (prioridad Normal y ALTA) |
 | `05b-gmail-avisos.png` | Avisos por Gmail: "Nuevo ticket" y "URGENTE" |
+| `05c-telegram-derivar.png` | Chat: pregunta por precio y mensaje de derivación |
 | `06-sheets-consultas.png` | Respuestas registradas en *Consultas* con el motivo de cada decisión |
+| `06b-telegram-seguridad.png` | Chat: humo y olor a quemado → protocolo de seguridad |
 | `07-antiduplicado.png` | Conteo en Neon sin duplicados: ficha 11, folleto 7, manual 67 |
 | `08-error-sin-ollama.png` | Ejecución con Ollama apagado: falla la búsqueda y el flujo deriva sin caerse |
 | `08b-telegram-sin-ollama.png` | Chat: respuesta del peso con Ollama encendido y derivación con Ollama apagado |
 | `09-motivo-sin-inventar.png` | Ejecución antes de la corrección: camino del agente hacia *derivar* |
 | `09-motivo-sin-inventar2.png` | Detalle del agente antes de la corrección: fragmentos duplicados en el INPUT y motivo de la derivación en el OUTPUT |
 | `10-sheets-errores.png` | Pestaña *Errores*: caso real de acción inválida (salida vacía del agente) registrado por la ruta de respaldo |
-
-> **Nota sobre la captura `09-motivo-sin-inventar.png`:** se tomó antes de corregir el texto de la nota del canvas, que decía "Busca los 5 fragmentos". Era solo un texto descriptivo: el nodo *Buscar en fichas* ya usaba **Limit = 8**, como muestra el contador **"8 items"** en esa misma captura. No se repitió porque documenta el error de duplicados, que ya está corregido.
